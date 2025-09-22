@@ -20,6 +20,7 @@ BiocManager::install("biomaRt")
 BiocManager::install("apeglm")
 ```
 >  Importing the count data
+
 **1. Creating matrix comprising of the sample IDs.** The matrix should contain at least three columns: the first with sample ID's, the second with path to the salmon quant.sf files, and the third with group info (e.g. treatment, sample, genotype, strain etc). It can be in a tab-delimited txt file.
 
 ```
@@ -27,7 +28,7 @@ BiocManager::install("apeglm")
 samples = read.table('samples_go_Spol_v00_v55.txt', header = TRUE, stringsAsFactors = FALSE)
 head(samples)
 ```
-**2. Read in the transcript to gene ID file **
+**2. Read in the transcript to gene ID file**
 ```
 tx2gene = read.table('schPol2_trans_to_gene.txt', sep = '\t')
 ```
@@ -47,4 +48,162 @@ all(rownames(samples) == colnames(counts.imported$counts))
 # should return TRUE
 
 ```
-Now, we can perform Differential expression using DESeq2. It basically uses the counts informations and a data-frame called colData should be generated. 
+Now, we can perform Differential expression using DESeq2. It basically uses the counts informations and a data-frame called colData should be generated. The design is key part of the analysis as it tells the software how to model the experiment and which sources of variations to test for. It specifies the **experimental design** that explains the samples' differences. 
+>  Import data to DEseq2
+```
+#Import to DEseq2
+counts.DEseq <- DESeqDataSetFromTximport(counts.imported,
+                                         colData = samples,
+                                         design = ~ Strain)
+dds <- DESeq(counts.DEseq)
+resultsNames(dds) #lists the coefficients
+plotDispEsts(dds)
+```
+>  Differential gene expression
+
+```
+#List the names of the coefficients and choose your comparison
+resultsNames(dds)
+
+#Substitute the 'coef' with a comparison, selected from the resultsNames(dds)
+LFC <- lfcShrink(dds, coef = "Strain_Spol_v55_vs_Spol_v00", type = "apeglm")
+head(LFC)
+
+colnames(colData(dds))
+```
+
+The contents of LFC dataframe comprises of gene names, baseMean, log2 fold-change, as well as the p-value and adjusted p-value.
+<img width="488" height="267" alt="image" src="https://github.com/user-attachments/assets/e2ed0e2e-ce99-4a1c-87fb-b9b061ce9128" />
+
+
+>  QC plots
+> 
+Doing some quality control checks or "sanity checks" are always good to ensure the data is reliable before trusting downstream results.
+Some examples of QC plots which we are going to prepare for our analysis includes:
+  1. MA plots
+  2. Dispersion plots
+  3. PCA
+
+<img width="2879" height="1799" alt="image" src="https://github.com/user-attachments/assets/284211cb-8f70-4b26-a865-caec7e18d10f" />
+
+## Principal Component Analysis (PCA)
+PCA in DESeq2 is an exploratory QC step which helps verify that the biological replicates behaved as expected. Additionally, it helps detect outliers and unicever technical effect which could bias your differential expression results. 
+
+```
+#PCA (Principal component analysis)
+vst.r <- vst(dds, blind = TRUE)
+vst_mat <- assay(vst.r)
+pca <- prcomp(t(vst_mat))
+
+
+#Plotting the PCA
+library(ggplot2)
+
+z = plotPCA(vst.r, "Strain")
+nudge <- position_nudge(y = 2,x=6)
+z + geom_text(aes(label = name), position = nudge) +theme ()
+
+#plotPCA from DEseq2 plots uses the top 500 genes:
+data = plotPCA(rld, intgroup = c("Strain"), returnData = TRUE)
+p <- ggplot(data, aes(x = PC1, y = PC2, color = Strain ))
+p <- p + geom_point() + theme ()
+print(p)
+```
+
+<img width="2591" height="1619" alt="image" src="https://github.com/user-attachments/assets/cdf5eea4-a0a7-45b9-98a6-ceb6137214d6" />
+
+```
+#plotPCA from DEseq2 plots uses the top 500 genes:
+data = plotPCA(rld, intgroup = c("Strain"), returnData = TRUE)
+p <- ggplot(data, aes(x = PC1, y = PC2, color = Strain ))
+p <- p + geom_point() + theme ()
+print(p)
+```
+<img width="2591" height="1619" alt="image" src="https://github.com/user-attachments/assets/570eb046-5116-4465-b96f-10c4a34eaec9" />
+
+```
+#Alternatively, PCA can be carried out using all genes:
+df_out <- as.data.frame(pca$x)
+df_out$group <- samples[,3]
+
+#Include the next two lines to add the PC % to the axis labels
+#percentage <- round(pca$sdev / sum(pca$sdev) * 100, 2)
+#percentage <- paste( colnames(df_out), paste0(" (", as.character(percentage), "%", ")"), sep="") 
+
+p <- ggplot(df_out, aes(x = PC1, y = PC2, color = group))
+p <- p + geom_point() + theme () #+ xlab(percentaggroupp <- p + geom_point() + theme () #+ xlab(percentage[1]) + ylab(percentage[2])
+
+print(p)
+```
+<img width="2591" height="1619" alt="image" src="https://github.com/user-attachments/assets/d5bb6bbd-1d62-4525-aba5-2349a8221e80" />
+
+## MA Plot
+MA plot is one of the core interpretation tools in DESeq2 and other RNA-seq differential expression workflows. It helps in visualization of effect size vs expression level. X-axis (average expression): mean of normalized counts across samples on log scale and Y-axis (log2 fold change): estimated effect size i.e difference between the two condition. In a summary, MA plot helps summarize differential expression results across all genes from a single plot, helps check for bias and determine which genes are significant. 
+
+```
+plotMA(LFC, main = 'MA_plot_sPol55_vs_sPol00', cex = 0.5)
+```
+<img width="2879" height="1799" alt="image" src="https://github.com/user-attachments/assets/1daf4917-3950-47cf-8763-3bb5d13f6986" />
+
+## Distribution of p-values and FDRs
+Visualizing the distribution of p-values and false discovery rates (FDRs) in DESeq2 analysis helps assess whether the results obtained are meaningful and whether the assumptions of the model fit with our data.
+If there are no true differences, p-values should be roughly uniformly distributed between 0 and 1. 
+If real signal (true differential expression) does exist, the histogram should reveal a peak near 0. Peaks near the middle suggests issues with normalization, improper design selection or even possible outliers. 
+
+```
+#The distribution of p-values
+hist(LFC$pvalue, breaks = 100, col = 'grey', main = 'p-value_distribution', xlab = 'p-value')
+```
+
+<img width="2879" height="1799" alt="image" src="https://github.com/user-attachments/assets/5d0bc04b-f264-41ff-b0bd-9783a2e6a0c8" />
+
+>  Visualizing FDRs or adjusted p-values
+This helps us understand how many genes actually pass the chosen threshold (p.adjust < 0.05). It tells us whether there is a sharp separation between significant and non-significant genes after mulitple correction.
+
+```
+#The false-discovery rate distribution
+hist(LFC$padj, breaks = 100, col = 'grey', main = 'FDR_distribution', xlab = 'Adjusted p-value')
+```
+<img width="2879" height="1799" alt="image" src="https://github.com/user-attachments/assets/751c175f-6d2f-49c3-8398-d707d39b89c5" />
+
+## Volcano Plots
+Volcano plot is a visualization which combines statistical significance and effect size for each gene, which makes it ideally easier to identify biologically meaningful hits. 
+
+The X-axis (log2 fold change) measures the magnitude of change in expression between the two conditions. Negative values indicates downregulated genes (treatment < control), while positive values indicates upregulated genes (treatment > control). The Y-axis measures the strength of statistical significance, meaning higher values infer more statistical differences. 
+
+Simply put, genes far left/right = large fold differences, Genes high up = strong significance and genes in the corner = most biologically interesting candidates. 
+
+```
+#Volcano Plots
+#Allow for more space around the borders of the plot
+par(mar = c(5, 4, 4, 4))
+
+#Set your log-fold-change and p-value thresholds
+lfc = 2
+pval = 0.05
+
+tab = data.frame(logFC = LFC$log2FoldChange, negLogPval = -log10(LFC$padj))#make a data frame with the log2 fold-changes and adjusted p-values
+
+plot(tab, pch = 16, cex = 0.4, xlab = expression(log[2]~fold~change),
+     ylab = expression(-log[10]~pvalue), main = 'Volcano_plot_sPol00_vs_sPol55') #replace main = with your title
+
+#Genes with a fold-change greater than 2 and p-value<0.05:
+signGenes = (abs(tab$logFC) > lfc & tab$negLogPval > -log10(pval))
+
+#Colour these red
+points(tab[signGenes, ], pch = 16, cex = 0.5, col = "red")
+
+#Show the cut-off lines
+abline(h = -log10(pval), col = "green3", lty = 2)
+abline(v = c(-lfc, lfc), col = "blue", lty = 2)
+
+mtext(paste("FDR =", pval), side = 4, at = -log10(pval), cex = 0.6, line = 0.5, las = 1)
+mtext(c(paste("-", lfc, "fold"), paste("+", lfc, "fold")), side = 3, at = c(-lfc, lfc),
+      cex = 0.6, line = 0.5)
+
+#increased expression
+attach(as.data.frame(LFC))
+```
+<img width="2591" height="1619" alt="image" src="https://github.com/user-attachments/assets/e036050b-8033-4bfb-a582-a4da61023ecb" />
+
+

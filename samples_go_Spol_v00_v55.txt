@@ -1,0 +1,9 @@
+Sample	Salmon_quant_output	Strain
+L106273_Track-149132	/Users/swopnilpradhan/Downloads/spol_55vc200_data/spol_v00/L106273_Track-149132.salmon_quant/quant.sf	Spol_v00
+L106280_Track-149139	/Users/swopnilpradhan/Downloads/spol_55vc200_data/spol_v00/L106280_Track-149139.salmon_quant/quant.sf	Spol_v00
+L106287_Track-149146	/Users/swopnilpradhan/Downloads/spol_55vc200_data/spol_v00/L106287_Track-149146.salmon_quant/quant.sf	Spol_v00
+L106294_Track-149153	/Users/swopnilpradhan/Downloads/spol_55vc200_data/spol_v00/L106294_Track-149153.salmon_quant/quant.sf	Spol_v00
+L106274_Track-149133	/Users/swopnilpradhan/Downloads/spol_55vc200_data/spol_v55/L106274_Track-149133.salmon_quant/quant.sf	Spol_v55
+L106281_Track-149140	/Users/swopnilpradhan/Downloads/spol_55vc200_data/spol_v55/L106281_Track-149140Aligned.salmon_quant/quant.sf	Spol_v55
+L106288_Track-149147	/Users/swopnilpradhan/Downloads/spol_55vc200_data/spol_v55/L106288_Track-149147Aligned.salmon_quant/quant.sf	Spol_v55
+L106295_Track-149154	/Users/swopnilpradhan/Downloads/spol_55vc200_data/spol_v55/L106295_Track-149154Aligned.salmon_quant/quant.sf	Spol_v55

@@ -1,5 +1,7 @@
 # Differential_expression_analysis
 
+This is a differential expression analysis for two species of _Schmitdea polychroa_ Sp00 (Dark pigmented) and SP55 (White pigmented).
+
 _**All the following code should be run in R.**_
 
 The differential expression analysis contains the following steps:
